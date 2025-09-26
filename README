@@ -1,0 +1,68 @@
+# **Proyecto: Pipeline de CI/CD con Docker, AWS y GitHub Actions**
+
+Este repositorio contiene el desarrollo de un pipeline de Integración y Despliegue Continuo (CI/CD) para una aplicación backend simple. 
+El objetivo principal es automatizar todo el flujo de trabajo, desde la integración del código en un repositorio de Git hasta el despliegue final en un servidor en la nube de AWS. 
+
+El proyecto utiliza un flujo de trabajo basado en ramas, donde `main` representa la versión de producción estable y la rama de trabajo es `develop`. 
+Todo el código debe ser integrado a `develop` exclusivamente a través de Pull Requests revisados, asegurando la calidad y estabilidad del código base. 
+
+## **Explicación del Pipeline de CI/CD con GitHub Actions**
+
+El corazón de este proyecto es el pipeline de automatización configurado en GitHub Actions. El flujo de trabajo se define en el archivo `.github/workflows/ci-cd.yml` y se diseñó para ser robusto, seguro y eficiente.
+
+**Activación (Trigger):**
+El pipeline se activa automáticamente cada vez que un Pull Request (PR) es cerrado y fusionado (`merged`) en la rama `develop`. Esto asegura que solo el código que ha sido revisado y aprobado pase al proceso de despliegue.
+
+El pipeline se divide en dos trabajos (jobs) principales que se ejecutan secuencialmente:
+
+### **Job 1: `build-and-push` (Construcción y Publicación de la Imagen)**
+
+Este trabajo prepara el "paquete" de nuestra aplicación para el despliegue. Sus pasos son:
+1.  **Checkout del código:** Descarga el código fuente más reciente de la rama `develop`.
+2.  **Login a Docker Hub:** Se autentica de forma segura en Docker Hub utilizando credenciales almacenadas como `Secrets` en GitHub.
+3.  **Construcción y Publicación:** Utiliza el `Dockerfile` del proyecto para construir una nueva imagen de Docker.  
+Si la construcción es exitosa, la nueva imagen se etiqueta como `latest` y se publica (push) en el registro de contenedores de Docker Hub, dejándola lista para ser utilizada por el servidor de producción. 
+
+### **Job 2: `deploy` (Despliegue en AWS)**
+
+Este trabajo se ejecuta solo si el job `build-and-push` fue exitoso. Su misión es poner la nueva versión de la aplicación en producción.
+1.  **Conexión SSH:** Se conecta de forma segura a la instancia EC2 en AWS utilizando credenciales SSH (host, usuario y llave privada) también almacenadas como `Secrets`.
+2.  **Ejecución de Script Remoto:** Una vez conectado al servidor, ejecuta una serie de comandos:
+    * **Generación del `docker-compose.yml`:** Crea un archivo `docker-compose.yml` optimizado para producción. Este archivo está configurado para usar la imagen que se publicó en Docker Hub en el paso anterior.
+    ***Ejecución de Migraciones:** Lo más importante es que este archivo de compose contiene la instrucción `command: sh -c "npm run migrate && npm start"`, que garantiza que las migraciones de la base de datos se ejecuten antes de iniciar la aplicación. 
+    ***Despliegue:** Utiliza `docker-compose down` para detener la versión anterior de la aplicación, `docker-compose pull` para descargar la nueva imagen desde Docker Hub, y `docker-compose up -d` para iniciar los nuevos contenedores en segundo plano. 
+
+## **Manejo de Migraciones de Base de Datos**
+
+La consistencia del esquema de la base de datos se gestiona de forma automática en cada despliegue para asegurar que la aplicación siempre funcione con la estructura de tablas correcta.
+
+* **Tecnología:** Se utiliza la librería `Knex.js` como gestor de migraciones. Los archivos de migración se encuentran en la carpeta `/src/db/migrations`.
+* **Ejecución Automática:** Como se mencionó anteriormente, el `docker-compose.yml` de producción incluye un comando de inicio modificado: `sh -c "npm run migrate && npm start"`. Esto asegura que el script `npm run migrate` se ejecute antes que `npm start`, aplicando cualquier migración pendiente en la base de datos.  Si las migraciones fallan, la aplicación no se inicia, previniendo errores en producción.
+
+## **Configuración de Credenciales **
+
+Debido a que este proyecto se desarrolló en un entorno de laboratorio de AWS con permisos restringidos, no fue posible crear un usuario de IAM dedicado. En su lugar, el pipeline fue configurado para utilizar las **credenciales de acceso temporales** proporcionadas por la plataforma educativa.
+
+Estas credenciales fueron añadidas como "Secrets" en el repositorio de GitHub para garantizar su seguridad:
+* `AWS_ACCESS_KEY_ID`
+* `AWS_SECRET_ACCESS_KEY`
+* `AWS_SESSION_TOKEN`
+
+## **Evidencias del Despliegue**
+
+A continuación, se presentan las evidencias del correcto funcionamiento del pipeline y el despliegue exitoso en AWS. 
+
+### Pipeline en Ejecución
+
+
+![Pipeline de GitHub Actions exitoso](pipline.png)
+
+## **Conclusiones Personales**
+
+La realización de este proyecto ha sido una experiencia de aprendizaje fundamental sobre las prácticas modernas de DevOps y el ciclo de vida del software. 
+
+* **Automatización como Pilar:** La configuración de un pipeline de CI/CD demuestra el poder de la automatización para reducir errores humanos, acelerar los tiempos de entrega y aumentar la fiabilidad de los despliegues. * **Contenedores para la Consistencia:** El uso de Docker y Docker Compose elimina el clásico problema de "en mi máquina sí funciona". Se garantiza que el entorno de desarrollo local sea prácticamente idéntico al de producción, lo que simplifica enormemente la depuración.
+* **Infraestructura como Código (IaC):** Aunque de forma simple, la definición de los servicios en un archivo `docker-compose.yml` es un paso hacia la Infraestructura como Código, permitiendo que la arquitectura de la aplicación sea versionable y reproducible.
+* **Flujo de Trabajo Profesional:** La implementación de ramas protegidas y Pull Requests obligatorios no es solo un requisito técnico, sino un pilar para la colaboración en equipo, asegurando que cada cambio sea revisado y mantenga un alto estándar de calidad.
+
+Este flujo de trabajo no es un lujo, sino una necesidad en el desarrollo de software actual para mantener la competitividad y la calidad del producto.

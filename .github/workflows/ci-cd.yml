@@ -1,0 +1,77 @@
+name: CI/CD Pipeline - Despliegue a AWS
+
+on:
+  pull_request:
+    branches: [ "develop" ]
+    types: [ "closed" ]     
+
+jobs:
+  build-and-push:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest 
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v3
+
+      - name: Login a Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construir y subir imagen a Docker Hub
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/taskcorp:latest 
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar en EC2
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_KEY }}
+          script: |
+            cd ~/app || mkdir -p ~/app && cd ~/app
+
+            echo 'version: "3.8"
+            services:
+              app:
+                image: ${{ secrets.DOCKERHUB_USERNAME }}/taskcorp:latest
+                restart: always
+                ports:
+                  - "3000:3000"
+                depends_on:
+                  - db
+                environment:
+                  - DB_HOST=db
+                  - DB_USER=${{ secrets.DB_USER }}
+                  - DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+                  - DB_NAME=${{ secrets.DB_NAME }}
+                  - DB_PORT=${{ secrets.DB_PORT }}
+                # COMANDO CLAVE: Ejecuta migraciones y LUEGO inicia la app
+                command: sh -c "npm run migrate && npm start"
+
+              db:
+                image: mysql:8.0
+                restart: always
+                environment:
+                  MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+                  MYSQL_DATABASE: ${{ secrets.DB_NAME }}
+                  MYSQL_USER: ${{ secrets.DB_USER }}
+                  MYSQL_PASSWORD: ${{ secrets.DB_PASSWORD }}
+                volumes:
+                  - db_data:/var/lib/mysql
+            volumes:
+              db_data:' > docker-compose.yml
+            
+            docker-compose down
+            
+            docker-compose pull
+            
+            docker-compose up -d --force-recreate
