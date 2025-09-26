@@ -1,0 +1,24 @@
+{
+  "name": "taskcorp",
+  "version": "1.0.0",
+  "description": "Una simple app de tareas con Node, Docker y MySQL",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "migrate": "npx knex migrate:latest",
+    "migrate:make": "npx knex migrate:make --migrations-directory src/db/migrations"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "knex": "^3.1.0",
+    "mysql2": "^3.15.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

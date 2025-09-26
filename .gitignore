@@ -1,0 +1,13 @@
+# Dependencias
+/node_modules
+
+# Archivos de entorno
+.env
+
+# Logs y archivos de debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Backups de la base de datos
+*.sql
